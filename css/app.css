@@ -164,6 +164,8 @@ textarea { resize: vertical; }
 .res .price { font-weight: 700; white-space: nowrap; }
 .res mark { background: #fff2b3; color: #1c2733; padding: 0; }
 .res-none { padding: 16px; color: var(--muted); }
+.res-more { padding: 9px 12px; font-size: 12px; color: var(--muted); }
+.note { white-space: nowrap; font-style: italic; }
 
 /* ---------- items table ---------- */
 .table-wrap { overflow-x: auto; }
@@ -261,7 +263,8 @@ body.scrolled .topbar { box-shadow: 0 4px 18px rgba(20, 40, 70, .08); }
 @keyframes kq-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes kq-fade { from { opacity: 0; } to { opacity: 1; } }
 .tab.active { animation: kq-fade .25s var(--ease) both; }
-.tab.active > .card, .tab.active > .steps > .card { animation: kq-rise .38s var(--ease) both; }
+/* "backwards", not "both": a transform left behind would keep the search results under the next card */
+.tab.active > .card, .tab.active > .steps > .card { animation: kq-rise .38s var(--ease) backwards; }
 .tab.active > .card:nth-child(2), .tab.active > .steps > .card:nth-child(2) { animation-delay: .05s; }
 .tab.active > .card:nth-child(3), .tab.active > .steps > .card:nth-child(3) { animation-delay: .10s; }
 .tab.active > .card:nth-child(4), .tab.active > .steps > .card:nth-child(4) { animation-delay: .15s; }
@@ -612,77 +615,59 @@ img.thumb:not(.loaded), .res img:not(.loaded) { background: linear-gradient(90de
 /* ---------------------------------------------------------------- levers (hide discount / GST column) */
 .levers { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
 .lever {
-  display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; cursor: pointer;
-  border: 1px solid var(--line); border-radius: 999px; background: var(--card); text-align: left;
-  transition: border-color .2s var(--ease), box-shadow .2s var(--ease), transform .15s var(--ease);
+  display: inline-flex; align-items: center; gap: 11px; padding: 6px 14px 6px 7px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: left;
+  transition: border-color .2s var(--ease);
 }
 .lever:hover { border-color: var(--accent); }
-.lever:active { transform: scale(.97); }
 .lever:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.lever-txt { display: flex; flex-direction: column; line-height: 1.2; }
+.lever-txt { display: flex; flex-direction: column; line-height: 1.2; min-width: 86px; }
 .lever-txt b { font-size: 13px; color: var(--ink); }
 .lever-txt small { font-size: 11.5px; color: var(--muted); }
 .lever[aria-checked="false"] .lever-txt small { color: var(--warn); font-weight: 600; }
 
-/* metal plate with a slot; the arm pivots at the bottom */
+/* a chrome toggle on a brushed gunmetal plate: hex nut, bat handle, ball tip. Up = shown, down = hidden */
 .lever-slot {
-  position: relative; width: 40px; height: 40px; border-radius: 50%; flex: none;
-  background: radial-gradient(circle at 35% 30%, #4a5d72, #1b2836 70%);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .25);
+  position: relative; width: 34px; height: 48px; border-radius: 6px; flex: none;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 3px), linear-gradient(165deg, #56616d, #2f3841 55%, #3d4751);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 0 0 1px rgba(0, 0, 0, .35), 0 1px 2px rgba(0, 0, 0, .4);
 }
-.lever-slot::after {          /* pivot bolt */
-  content: ""; position: absolute; left: 50%; bottom: 7px; width: 10px; height: 10px; margin-left: -5px;
-  border-radius: 50%; background: radial-gradient(circle at 35% 35%, #d9e1ea, #6b7c8f); z-index: 2;
+.lever-slot::before {         /* hex nut with the dark hole the handle comes out of */
+  content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 20px; margin: -10px 0 0 -11px;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: radial-gradient(circle, #161c22 0 4.5px, #59636e 5px 6px, transparent 6.5px),
+    conic-gradient(from 30deg, #f3f5f7, #8b96a2 16%, #dfe4e9 33%, #75808c 50%, #cfd6dd 66%, #939eaa 83%, #f3f5f7);
 }
-.lever-arm {
-  position: absolute; left: 50%; bottom: 12px; width: 4px; height: 24px; margin-left: -2px; border-radius: 2px;
-  background: linear-gradient(90deg, #9fb0c2, #e9eef4 45%, #7b8da1); transform-origin: 50% 100%;
-  transform: rotate(-38deg);
-  transition: transform .55s cubic-bezier(.5, -0.7, .25, 1.9);   /* wind-up, then overshoot */
+.lever-slot::after {          /* pilot lamp */
+  content: ""; position: absolute; right: 3px; top: 3px; width: 5px; height: 5px; border-radius: 50%;
+  background: #35d07f; box-shadow: 0 0 4px #35d07f; transition: background-color .12s, box-shadow .12s;
+}
+.lever-arm {                  /* squeezed through 0 it looks like the handle swinging past the viewer */
+  position: absolute; left: 50%; bottom: 50%; width: 9px; height: 16px; margin-left: -4.5px;
+  clip-path: polygon(26% 100%, 74% 100%, 100% 0, 0 0); transform-origin: 50% 100%;
+  background: linear-gradient(90deg, #75808b, #fdfeff 36%, #b7c0c9 60%, #5d6873);
 }
 .lever-knob {
-  position: absolute; left: 50%; top: -7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #6fe3a0, var(--ok) 65%);
-  box-shadow: 0 2px 3px rgba(0, 0, 0, .4); transition: background .3s;
+  position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #fff, #cbd2d9 34%, #717c87 78%, #505a64); box-shadow: 0 3px 4px rgba(0, 0, 0, .45);
+  transform: translateY(-16px);
 }
-.lever[aria-checked="false"] .lever-arm { transform: rotate(38deg); }
-.lever[aria-checked="false"] .lever-knob { background: radial-gradient(circle at 35% 30%, #ffd27a, #c2410c 65%); }
-
-/* the pull: plate thunks, knob flares */
-@keyframes kq-thunk { 0% { transform: none; } 30% { transform: translateY(2px) scale(.94); } 60% { transform: translateY(-1px) scale(1.04); } 100% { transform: none; } }
-@keyframes kq-flare { 0% { box-shadow: 0 0 0 0 rgba(232, 163, 61, .9); } 100% { box-shadow: 0 0 0 16px rgba(232, 163, 61, 0); } }
-.lever.pulled .lever-slot { animation: kq-thunk .45s .12s var(--ease); }
-.lever.pulled .lever-knob { animation: kq-flare .7s .2s ease-out; }
-.lever.pulled { border-color: #e8a33d; }
-
-.spark {
-  position: absolute; left: 50%; bottom: 12px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
-  background: #ffd27a; box-shadow: 0 0 6px 1px #ff9d2e; pointer-events: none; z-index: 3;
-  animation: kq-spark .6s .15s ease-out both;
-}
-@keyframes kq-spark { from { transform: translate(0, 0) scale(1.4); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; } }
-
-/* the whole card jolts when a lever lands */
-@keyframes kq-jolt { 0%, 100% { transform: none; } 20% { transform: translateX(-4px) rotate(-.3deg); } 40% { transform: translateX(4px) rotate(.3deg); }
-  60% { transform: translateX(-2px); } 80% { transform: translateX(1px); } }
-.card.jolt { animation: kq-jolt .45s .35s var(--ease); }
+.lever-arm, .lever-knob { transition: transform .13s cubic-bezier(.65, 0, .3, 1.2); }   /* short travel, snaps home */
+.lever[aria-checked="false"] .lever-arm { transform: scaleY(-1); }
+.lever[aria-checked="false"] .lever-knob { transform: translateY(16px); }
+.lever[aria-checked="false"] .lever-slot::after { background: #14191e; box-shadow: 0 1px 0 rgba(255, 255, 255, .2); }
+/* held down: the handle gives a little before it snaps over */
+.lever:active .lever-arm { transform: scaleY(.8); }
+.lever:active .lever-knob { transform: translateY(-13px); }
+.lever[aria-checked="false"]:active .lever-arm { transform: scaleY(-.8); }
+.lever[aria-checked="false"]:active .lever-knob { transform: translateY(13px); }
 
 /* columns being switched off / on */
 .items.no-disc .c-disc, .items.no-gst .c-gst, .items.no-gst .c-amt { display: none !important; }
-@keyframes kq-col-out {
-  0% { opacity: 1; transform: none; filter: none; background-color: transparent; }
-  35% { background-color: rgba(194, 65, 12, .18); transform: scale(1.06); }
-  100% { opacity: 0; transform: translateY(14px) scale(.6) rotate(-6deg); filter: blur(3px); }
-}
-@keyframes kq-col-in {
-  0% { opacity: 0; transform: translateY(-18px) scale(1.5); filter: blur(4px); }
-  60% { opacity: 1; transform: translateY(3px) scale(.96); filter: none; background-color: var(--glow); }
-  100% { transform: none; background-color: transparent; }
-}
-@keyframes kq-rate-flash { 0% { background-color: transparent; } 25% { background-color: rgba(232, 163, 61, .35); transform: scale(1.08); } 100% { background-color: transparent; transform: none; } }
-.items .col-out { animation: kq-col-out .42s cubic-bezier(.55, 0, .7, .2) both; }
-.items .col-in { animation: kq-col-in .6s var(--ease) both; }
-.items .rate-flash { animation: kq-rate-flash 1.1s var(--ease); font-weight: 700; }
+@keyframes kq-col-in { from { opacity: 0; } }
+@keyframes kq-rate-flash { 30% { background-color: rgba(232, 163, 61, .28); } }
+.items .col-in { animation: kq-col-in .25s ease-out; }
+.items .rate-flash { animation: kq-rate-flash .9s ease-out; }
 
 /* phone cards: put the GST amount between Rate and Total */
 @media (max-width: 720px) {

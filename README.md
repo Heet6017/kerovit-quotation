@@ -60,6 +60,7 @@ and the price-list PDFs are excluded by `.gitignore` and are never uploaded.
 ```powershell
 python -m pip install pymupdf cryptography
 python tools/extract.py "D:\kervoit"     # -> data/products.json (private) + images/products/
+python tools/merge_annexure.py "Aurum Jan 2027.pdf" "Jan 2027"   # newer Aurum lists with a price table at the end
 python tools/encrypt_db.py               # asks for the password -> data/products.enc (publish this)
 ```
 

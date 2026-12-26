@@ -10,7 +10,8 @@ const FINISH = {
   CP: "Chrome", RG: "Rose Gold", CG: "Champagne Gold", GM: "Gunmetal", CRG: "Chrome & Rose Gold",
   MBRG: "Matte Black & Rose Gold", CGL: "Chrome & Gold", GW: "Glossy White", MW: "Matte White",
   GB: "Glossy Black", MB: "Matte Black", MBK: "Matte Black", MG: "Matte Light Grey", MC: "Matte Brown",
-  DGY: "Matte Dark Grey", LGY: "Matte Light Grey",
+  DGY: "Matte Dark Grey", LGY: "Matte Light Grey", MBCG: "Matte Black & Champagne Gold", MRG: "Matte Rose Gold",
+  MCG: "Matte Champagne Gold", MGL: "Matte Gold", GBK: "Glossy Black", BLK: "Black",
 };
 
 const CODE = String.raw`[A-Z]{2,}[A-Z0-9\-]*\d[A-Z0-9\-\.]*`;
@@ -459,6 +460,28 @@ function vanityPage(pg) {
   });
 }
 
+// ---------------------------------------------------------------- price table at the end of the Aurum list
+// (January 2027 onwards): MATERIAL CODE | DESCRIPTION | MRP, one row per finish. Same as tools/merge_annexure.py
+function annexurePage(pg, st) {
+  const out = [];
+  st.category = pyTitle((pg.text.match(/ANNEXURE - ([A-Z]+)/) || [, st.category])[1]);
+  for (const l of pg.L) {
+    if (l.x0 > 150 || l.y0 < 100) continue;
+    const row = pg.L.filter((k) => Math.abs(k.y0 - l.y0) < 4);
+    const price = row.find((k) => k.x0 > 440 && /^[\d,]+$/.test(k.t));
+    const code = l.t.match(new RegExp(`^(${CODE})\\s*\\*?$`));
+    // an invisible label can sit on top of a code ("…-MBRG" + "ALIRA"); real finishes have at most 4 letters
+    if (code) code[1] = code[1].replace(/-([A-Z]{4})[A-Z]+$/, (m, f) => (FINISH[f] ? `-${f}` : m));
+    if (code && price) {
+      const desc = row.filter((k) => k.x0 > 150 && k.x0 < 440).map((k) => k.t).join(" ");
+      const ownColour = /^K(AJ|GP|SP)/.test(code[1]) && /matte|glossy|grey|green|white|black|coffee|khaki/i.test(desc);
+      out.push({ code: code[1], mrp: toInt(price.t), finish: ownColour ? "" : finishOf(code[1]),
+        name: clean(pyTitle(desc)).replace(/\bK[a-z]{1,7}\d[\w-]*/g, (c) => c.toUpperCase()) });
+    } else if (!price && isUpper(l.t) && !/ANNEXURE/.test(l.t)) st.series = pyTitle(l.t);
+  }
+  return out;
+}
+
 /** for troubleshooting a page: the text lines the reader sees */
 export async function debugPage(url, pn) {
   const doc = await pdfjs.getDocument({ url, isEvalSupported: false }).promise;
@@ -549,6 +572,10 @@ export async function parsePriceList(file, coll, onProgress = () => {}) {
     const pg = await readPage(page);
     page.cleanup();
     if (/GREEN PRO|certified by GREEN/i.test(pg.text)) continue;
+    if (/MATERIAL CODE/.test(pg.text)) {
+      for (const it of annexurePage(pg, st)) add(pn, { ...it, category: st.category, series: st.series, sub: st.series });
+      continue;
+    }
     if (coll === "VANITY") {
       for (const it of vanityPage(pg)) {
         const details = [it.cab && `Cabinet ${it.cab}`, it.mir && `Mirror ${it.mir}`, it.feat].filter(Boolean).join("; ");
@@ -623,7 +650,9 @@ export async function parsePriceList(file, coll, onProgress = () => {}) {
     const details = [e.dims, "Fits: " + [...new Set(e.fits)].join(", ")].filter(Boolean).join("; ");
     add(e.pn, { category: "Sanitaryware", series: e.sub, sub: e.sub, code: e.code, name: e.desc, mrp: e.price, img: e.img, details, kind: "part" });
   }
-  const guess = file.name.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i);
+  // an unknown layout must not look like "every product was discontinued"
+  if (!products.length) throw new Error("no prices found in it. Nothing was changed.");
+  const guess = file.name.replace(/_/g, " ").match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i);
   return { products, problems, pages: doc.numPages, doc, guessName: guess ? guess[0] : "" };
 }
 
@@ -685,6 +714,7 @@ export async function applyPriceList(current, meta, pending, { dropMissing = fal
     p.mrp = n.mrp;
     p.price_list = name;
     p.flag = n.flag || "";
+    p.note = (p.note || "").split(" · ").filter((x) => !/^(Not in|New code) /.test(x)).join(" · ");   // it is in this list
     if (!p.image && n._crop) {
       try { p.image = await putImage(`${coll}-${p.id}-${Date.now()}`, await renderCrop(parsed.doc, n._crop)); } catch {}
     }
@@ -699,6 +729,9 @@ export async function applyPriceList(current, meta, pending, { dropMissing = fal
       try { image = await putImage(`${coll}-${id}-${Date.now()}`, await renderCrop(parsed.doc, n._crop)); } catch {}
     }
     const { _crop, ...rest } = n;
+    const base = (c) => c.replace(/-(?!ND$)[A-Z]+$/, "");
+    const kin = !image && list.find((p) => p.image && base(p.code) === base(n.code));   // a new finish without its own photo
+    if (kin) { image = kin.image; rest.note = "Photo: another colour"; rest.category = kin.category; }
     list.push({ ...rest, id, price_list: name, source: `${name} p.${n.page}`, image });
   }
   let out = list;

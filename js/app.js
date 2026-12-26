@@ -163,9 +163,13 @@ function loadIntoForm() {
 const searchBox = $("#search");
 const resultsEl = $("#results");
 
+/** small remarks after the series: "Till stock lasts", "New code …", "Photo: Rose Gold" */
+const noteHtml = (p) => (p.note || "").split(" · ").filter(Boolean).map((n) => ` · <span class="note">${esc(n)}</span>`).join("");
+
 function renderResults() {
   const val = searchBox.value;
-  lastResults = search(val, 40);
+  const found = search(val, 400);
+  lastResults = found.slice(0, 40);
   selIdx = 0;
   if (!val.trim()) { resultsEl.hidden = true; return; }
   if (!lastResults.length) {
@@ -179,10 +183,11 @@ function renderResults() {
       <div>
         <div class="code">${highlight(p.code, val)}${p.alt_codes && p.alt_codes.length ? ` <span class="meta">/ ${esc(p.alt_codes.join(" / "))}</span>` : ""}</div>
         <div class="name">${p.kind === "set" ? `<span class="set-tag">SET</span>` : ""}${highlight(productLabel(p), val)}</div>
-        <div class="meta">${esc(seriesLabel(p))}${p.flag ? ` · <span class="flag">⚠ ${esc(p.flag)}</span>` : ""}</div>
+        <div class="meta">${esc(seriesLabel(p))}${p.flag ? ` · <span class="flag">⚠ ${esc(p.flag)}</span>` : ""}${noteHtml(p)}</div>
       </div>
       <div class="price">${rupee(p.mrp, 0)}</div>
-    </div>`).join("");
+    </div>`).join("") + (found.length > lastResults.length
+    ? `<div class="res-more">${found.length - lastResults.length} more. Add the finish or series, for example “arius matte gold”.</div>` : "");
   resultsEl.hidden = false;
 }
 
@@ -267,7 +272,6 @@ function renderItems() {
 // the PDF reads the same two flags.
 
 const LEVERS = { lvDisc: { key: "hideDisc", on: false, cols: ".c-disc" }, lvGst: { key: "hideGst", on: false, cols: ".c-gst, .c-amt" } };
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function syncLevers() {
   const tbl = $("#items");
@@ -281,43 +285,34 @@ function syncLevers() {
   }
 }
 
-function sparks(btn) {
-  const slot = btn.querySelector(".lever-slot");
-  for (let i = 0; i < 10; i++) {
-    const s = document.createElement("i");
-    s.className = "spark";
-    const a = (Math.PI * (i / 9)) + Math.PI, d = 18 + Math.random() * 22;   // fan upwards
-    s.style.setProperty("--dx", `${Math.cos(a) * d}px`);
-    s.style.setProperty("--dy", `${Math.sin(a) * d}px`);
-    slot.appendChild(s);
-    setTimeout(() => s.remove(), 700);
-  }
+let audio;
+/** the snap of a small metal toggle: two short contacts, about as loud as a key press */
+function toggleClick(on) {
+  try {
+    audio ||= new AudioContext();
+    audio.resume().catch(() => {});
+    for (const [delay, freq, level] of [[0, on ? 3600 : 3000, 0.12], [0.016, on ? 2000 : 1600, 0.22]]) {
+      const buf = audio.createBuffer(1, Math.round(audio.sampleRate * 0.02), audio.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audio.sampleRate * 0.003));
+      const src = audio.createBufferSource(), band = audio.createBiquadFilter(), vol = audio.createGain();
+      src.buffer = buf; band.type = "bandpass"; band.frequency.value = freq; vol.gain.value = level;
+      src.connect(band).connect(vol).connect(audio.destination);
+      src.start(audio.currentTime + delay);
+    }
+  } catch { /* no sound on this device: the switch still works */ }
 }
 
 function pullLever(id) {
-  const L = LEVERS[id], btn = $("#" + id), tbl = $("#items");
-  const willShow = !(!!q[L.key] === L.on);
-  const swap = () => { q[L.key] = willShow ? L.on : !L.on; persist(); syncLevers(); renderTotals(); };
-  btn.classList.remove("pulled"); void btn.offsetWidth; btn.classList.add("pulled");
-  setTimeout(() => btn.classList.remove("pulled"), 900);
-  if (reducedMotion()) return swap();
-  sparks(btn);
-  const card = btn.closest(".card");
-  card.classList.remove("jolt"); void card.offsetWidth; card.classList.add("jolt");
-  if (willShow) {
-    swap();
-    tbl.querySelectorAll(L.cols).forEach((c, i) => { c.style.animationDelay = `${Math.min(i, 12) * 30}ms`; c.classList.add("col-in"); });
-    setTimeout(() => tbl.querySelectorAll(".col-in").forEach((c) => { c.classList.remove("col-in"); c.style.animationDelay = ""; }), 1100);
-  } else {
-    tbl.querySelectorAll(L.cols).forEach((c) => c.classList.add("col-out"));
-    setTimeout(() => {
-      tbl.querySelectorAll(".col-out").forEach((c) => c.classList.remove("col-out"));
-      swap();
-      if (id === "lvDisc") tbl.querySelectorAll(".c-rate").forEach((c) => {   // the rate after discount now speaks for itself: flash it
-        c.classList.add("rate-flash"); setTimeout(() => c.classList.remove("rate-flash"), 1200);
-      });
-    }, 420);
-  }
+  const L = LEVERS[id], show = !!q[L.key] !== L.on;
+  q[L.key] = show ? L.on : !L.on;
+  toggleClick(show);
+  persist(); syncLevers(); renderTotals();
+  // columns fade in; when the discount goes, the rate after discount lights up for a moment
+  const [cells, cls] = show ? [L.cols, "col-in"] : [id === "lvDisc" ? ".c-rate" : "", "rate-flash"];
+  if (!cells) return;
+  const els = $("#items").querySelectorAll(cells);
+  els.forEach((c) => c.classList.add(cls));
+  setTimeout(() => els.forEach((c) => c.classList.remove(cls)), 900);
 }
 for (const id of Object.keys(LEVERS)) $("#" + id).addEventListener("click", () => pullLever(id));
 
@@ -579,7 +574,7 @@ function renderPLTable() {
   $("#plTable tbody").innerHTML = shown.map((p) => `<tr data-id="${esc(p.id)}">
       <td><img class="thumb" loading="lazy" src="${esc(store.imageURLSync(p))}" alt="" onerror="this.style.visibility='hidden'"></td>
       <td><b>${esc(p.code)}</b></td>
-      <td>${esc(productLabel(p))}<div class="muted" style="font-size:12px">${esc(seriesLabel(p))}</div>
+      <td>${esc(productLabel(p))}<div class="muted" style="font-size:12px">${esc(seriesLabel(p))}${noteHtml(p)}</div>
         ${p.flag ? `<div class="flag">⚠ ${esc(p.flag)}</div>` : ""}</td>
       <td>${esc(p.collection)}<div class="muted" style="font-size:12px">${esc(p.price_list || "")}</div></td>
       <td class="r"><span class="mrp-edit" title="Click to change">${rupee(p.mrp, 0)}</span></td></tr>`).join("");
@@ -740,7 +735,7 @@ async function loadData() {
   await store.warmImageCache(list);
   buildIndex(list);
   renderPLSummary();
-  if (store.dbUpgraded) toast("Price list updated: every product code is now listed separately.");
+  if (store.dbUpgraded) toast("Price list updated: Aurum January 2027 prices and all finishes added.");
 }
 
 /** show the password screen until the price list can be decrypted */

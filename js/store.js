@@ -119,7 +119,8 @@ async function loadBuiltIn() {
 // rev 6: one product per photo on two-column Aurum pages (basins in colours, MBRG faucets, hand showers).
 // rev 7: Aurum concealed bodies (…1035 / …1034 / …1022) listed code by code with their MRP; one photo per body.
 // rev 8: every printed code is its own product (KS102 / KGP10017W split); 911… / 111… concealed body codes corrected.
-export const DB_REV = 8;
+// rev 9: Aurum January 2027 list: new prices, every finish as its own product, small remarks in "note".
+export const DB_REV = 9;
 export let dbUpgraded = false;
 
 export async function loadProducts() {
@@ -162,6 +163,7 @@ export async function resetProducts() {
 // update are stored in IndexedDB and referenced as "idb:<key>".
 
 const urlCache = new Map();
+const NO_PHOTO = "assets/no-photo.svg";   // shown on screen and on the quotation when a product has no photo
 
 export async function putImage(key, blob) {
   await tx("images", "readwrite", (s) => { s.put(blob, key); });
@@ -169,19 +171,19 @@ export async function putImage(key, blob) {
 }
 
 export async function imageURL(p) {
-  if (!p || !p.image) return "";
+  if (!p || !p.image) return NO_PHOTO;
   if (!p.image.startsWith("idb:")) return p.image;
   if (urlCache.has(p.image)) return urlCache.get(p.image);
   const blob = await tx("images", "readonly", (s) => reqP(s.get(p.image.slice(4))));
-  const url = blob ? URL.createObjectURL(blob) : "";
+  const url = blob ? URL.createObjectURL(blob) : NO_PHOTO;
   urlCache.set(p.image, url);
   return url;
 }
 
 export function imageURLSync(p) {
-  if (!p || !p.image) return "";
+  if (!p || !p.image) return NO_PHOTO;
   if (!p.image.startsWith("idb:")) return p.image;
-  return urlCache.get(p.image) || "";
+  return urlCache.get(p.image) || NO_PHOTO;
 }
 
 export async function imageBlob(p) {

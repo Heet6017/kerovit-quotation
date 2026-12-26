@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 120 120">
+  <rect width="120" height="120" rx="6" fill="#eef2f6"/>
+  <g fill="none" stroke="#7d8a99" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M36 32h9l5-7h20l5 7h9a6 6 0 0 1 6 6v28a6 6 0 0 1-6 6H36a6 6 0 0 1-6-6V38a6 6 0 0 1 6-6z"/>
+    <circle cx="60" cy="51" r="11"/>
+    <path d="M28 22l64 58"/>
+  </g>
+  <text x="60" y="103" text-anchor="middle" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="22" font-weight="600" fill="#55616e">No photo</text>
+</svg>
