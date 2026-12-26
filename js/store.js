@@ -120,7 +120,8 @@ async function loadBuiltIn() {
 // rev 7: Aurum concealed bodies (…1035 / …1034 / …1022) listed code by code with their MRP; one photo per body.
 // rev 8: every printed code is its own product (KS102 / KGP10017W split); 911… / 111… concealed body codes corrected.
 // rev 9: Aurum January 2027 list: new prices, every finish as its own product, small remarks in "note".
-export const DB_REV = 9;
+// rev 10: KAJ0512 / KAJ0513 / KAJ0514 stay at their September 2026 price until Kerovit confirms the new one.
+export const DB_REV = 10;
 export let dbUpgraded = false;
 
 export async function loadProducts() {
