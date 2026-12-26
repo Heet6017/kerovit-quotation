@@ -317,11 +317,15 @@ function genericPage(pg, coll, st) {
       }));
       return;
     }
-    if (coll === "AURUM" && codelist.length > 1) codelist = [codelist[codelist.length - 1], ...codelist.slice(0, -1)];
-    p.vals.forEach((val, vi) => items.push({
-      code: codelist[0], alt_codes: codelist.slice(1), name, details,
+    if (coll === "AURUM" && codelist.length > 1) {   // "KB2211022 / KB2311022 / KB911022-RG": finish printed on the last code only
+      const fin = (codelist[codelist.length - 1].match(/-[A-Z]+$/) || [""])[0];
+      codelist = codelist.map((c) => (c.includes("-") ? c : c + fin));
+    }
+    // every printed code is its own product, even at the same price and photo
+    codelist.forEach((cd) => p.vals.forEach((val, vi) => items.push({
+      code: cd, alt_codes: [], name, details,
       variant: p.vals.length === 1 ? "" : `Option ${vi + 1}`, mrp: val, img, flag,
-    }));
+    })));
   });
   return { items, problems, n: prices.length };
 }
@@ -522,17 +526,17 @@ export async function parsePriceList(file, coll, onProgress = () => {}) {
     sb.problems.forEach((x) => problems.push(`Page ${pn}: ${x}`));
     const nm = `${it.name} ${it.sub}`.trim();
     const pc = Object.fromEntries(parts.map((p) => [p.code, p]));
-    const alts = it.codes.filter((c) => c !== main.code);
+    const heads = it.codes.includes(main.code) ? it.codes : [main.code];   // "KS102 / KGP10017W": one product each
     const colour = it.head.includes("White") || it.rows.join(" ").includes("White") ? "White" : "";
-    const base = { category: "Sanitaryware", series: it.name || it.sub, sub: it.sub, code: main.code, name: nm,
-      img: it.img, alt_codes: alts, details: specs.join("; "), colour };
+    const base = { category: "Sanitaryware", series: it.name || it.sub, sub: it.sub, name: nm,
+      img: it.img, details: specs.join("; "), colour };
     for (const s of sets) {
       const inc = s.parts.map((c) => `${pc[c].desc} (${c})`).join(" + ");
       if (s.price !== s.expected) problems.push(`Page ${pn}: ${main.code} "${s.label}" printed ₹${s.price}, parts add up to ₹${s.expected} (printed price used)`);
-      add(pn, { ...base, mrp: s.price, variant: `Complete Set: ${main.label} + ${inc}`, kind: "set" });
+      for (const code of heads) add(pn, { ...base, code, mrp: s.price, variant: `Complete Set: ${main.label} + ${inc}`, kind: "set" });
     }
     const kinds = [...new Set(parts.map((p) => partKind(p.desc).replace("half ", "")))];
-    add(pn, { ...base, mrp: main.price, variant: `${main.label} only (without ${kinds.join(" / ")})`, kind: "single" });
+    for (const code of heads) add(pn, { ...base, code, mrp: main.price, variant: `${main.label} only (without ${kinds.join(" / ")})`, kind: "single" });
     for (const p of parts) {
       const k = `${p.code}|${p.price}`;
       if (!partReg.has(k)) partReg.set(k, { ...p, fits: [], pn, img: it.img, sub: it.sub });
@@ -568,17 +572,20 @@ export async function parsePriceList(file, coll, onProgress = () => {}) {
           if (k < 0) k = b0.length;
           desc = b0.slice(0, k).filter((x) => !(trapVaries && x.includes("Trap")));
         }
+        let jet = [];
         opts.forEach((o, oi) => {
-          const before = o.before.filter((x) => !desc.includes(x) && !(SPEC.test(x) && !(trapVaries && x.includes("Trap"))));
+          let before = o.before.filter((x) => !desc.includes(x) && !(SPEC.test(x) && !(trapVaries && x.includes("Trap"))));
+          if (before.length > 1 && before[0] === "with In-Built Jet") jet = [before[0]];   // a heading line: it also covers the prices printed below it
+          else if (!before.some((x) => x.includes("In-Built Jet"))) before = [...jet, ...before];
           const variant = oi === 0 && !o.before.length && o.label ? o.label : clean([...before, ...(o.label ? [o.label] : [])].join(" "));
           const nm = it.name ? `${it.name} ${it.sub}`.trim() : (desc[0] || it.sub);
           let details = desc.join("; ") || it.rows.filter((r) => SPEC.test(r) && !PRICE_IN.test(r)).map(clean).join("; ");
           if (!/\bSize\b/i.test(details)) {   // the size line can sit below a "with ..." line
             details = [details, ...it.rows.filter((r) => /^Size\b/i.test(r)).map(clean)].filter(Boolean).join("; ");
           }
-          add(pn, {
-            category: "Sanitaryware", series: it.name || it.sub, sub: it.sub, code: o.code, name: nm, mrp: o.price, img: it.img,
-            alt_codes: o.code === it.codes[0] ? it.codes.filter((c) => c !== o.code) : [],
+          // "KS109 / KGP10020W": one product each
+          for (const code of o.code === it.codes[0] ? it.codes : [o.code]) add(pn, {
+            category: "Sanitaryware", series: it.name || it.sub, sub: it.sub, code, name: nm, mrp: o.price, img: it.img,
             variant: clean(variant).replace(/`/g, "₹"),
             details,
             flag: o.flag ? "Price looks mis-printed in PDF - verify" : "",
@@ -609,7 +616,6 @@ export async function parsePriceList(file, coll, onProgress = () => {}) {
   const listed = new Map();
   for (const p of products) { if (!listed.has(p.code)) listed.set(p.code, new Set()); listed.get(p.code).add(p.mrp); }
   for (const e of partReg.values()) {
-    if (e.code.startsWith("KS") && listed.get("KSP" + e.code.slice(2))?.has(e.price)) continue;
     if (listed.has(e.code)) {
       if (!listed.get(e.code).has(e.price)) problems.push(`Part ${e.code}: ₹${e.price} in a set table, but listed separately at ₹${[...listed.get(e.code)].join(" / ")}`);
       continue;

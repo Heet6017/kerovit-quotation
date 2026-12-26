@@ -740,7 +740,7 @@ async function loadData() {
   await store.warmImageCache(list);
   buildIndex(list);
   renderPLSummary();
-  if (store.dbUpgraded) toast("Price list updated: WC / basin sets now show the full set price first.");
+  if (store.dbUpgraded) toast("Price list updated: every product code is now listed separately.");
 }
 
 /** show the password screen until the price list can be decrypted */

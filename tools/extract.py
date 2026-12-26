@@ -324,12 +324,14 @@ def generic_page(page, coll, state):
                 items.append(dict(code=cd, alt_codes=[], name=base, details=sizes[i] if i < len(sizes) else "",
                                   variant=sizes[i].split("-")[0].strip() if i < len(sizes) else "", mrp=val, _img=img, flag=flag))
             continue
-        if coll == "AURUM" and len(codelist) > 1:   # "KB2211022 / KB2311022 / KB911022-RG": last is the finish SKU
-            codelist = [codelist[-1]] + codelist[:-1]
-        for vi, val in enumerate(p["vals"]):
-            items.append(dict(code=codelist[0], alt_codes=codelist[1:], name=name, details=details,
-                              variant="" if len(p["vals"]) == 1 else f"Option {vi + 1}",
-                              mrp=val, _img=img, flag=flag))
+        if coll == "AURUM" and len(codelist) > 1:   # "KB2211022 / KB2311022 / KB911022-RG": finish printed on the last code only
+            fin = re.search(r"-[A-Z]+$", codelist[-1])
+            codelist = [c if "-" in c or not fin else c + fin.group() for c in codelist]
+        for cd in codelist:      # every printed code is its own product, even at the same price and photo
+            for vi, val in enumerate(p["vals"]):
+                items.append(dict(code=cd, alt_codes=[], name=name, details=details,
+                                  variant="" if len(p["vals"]) == 1 else f"Option {vi + 1}",
+                                  mrp=val, _img=img, flag=flag))
     return items, problems, len(prices)
 
 
@@ -616,7 +618,7 @@ def main():
             report.append(f"KLASSIC p{pn} {p}")
         nm = f"{it['name']} {it['sub']}".strip()
         pc = {p["code"]: p for p in parts}
-        alts = [c for c in it["codes"] if c != main["code"]]
+        heads = it["codes"] if main["code"] in it["codes"] else [main["code"]]   # "KS102 / KGP10017W": one product each
         colour = "White" if "White" in it["head"] or "White" in " ".join(it["rows"]) else ""
         details = "; ".join(specs)
         for s in sets:
@@ -624,13 +626,15 @@ def main():
             ok = s["price"] == s["expected"]
             tally.append(f"p{pn} {main['code']:<11} {s['label']:<34} printed {s['price']:>6}  parts sum {s['expected']:>6}  "
                          + ("OK" if ok else f"DIFF {s['price'] - s['expected']:+d}"))
-            add("KLASSIC", pn, page, "Sanitaryware", it["name"] or it["sub"], it["sub"], main["code"], nm, s["price"],
-                it["_img"], alt_codes=alts, variant=f"Complete Set: {main['label']} + {inc}", details=details,
-                colour=colour, kind="set")
+            for cd in heads:
+                add("KLASSIC", pn, page, "Sanitaryware", it["name"] or it["sub"], it["sub"], cd, nm, s["price"],
+                    it["_img"], variant=f"Complete Set: {main['label']} + {inc}", details=details,
+                    colour=colour, kind="set")
         kinds = list(dict.fromkeys(part_kind(p["desc"]).replace("half ", "") for p in parts))
-        add("KLASSIC", pn, page, "Sanitaryware", it["name"] or it["sub"], it["sub"], main["code"], nm, main["price"],
-            it["_img"], alt_codes=alts, variant=f"{main['label']} only (without {' / '.join(kinds)})", details=details,
-            colour=colour, kind="single")
+        for cd in heads:
+            add("KLASSIC", pn, page, "Sanitaryware", it["name"] or it["sub"], it["sub"], cd, nm, main["price"],
+                it["_img"], variant=f"{main['label']} only (without {' / '.join(kinds)})", details=details,
+                colour=colour, kind="single")
         for p in parts:
             e = part_reg.setdefault((p["code"], p["price"]), dict(p, fits=[], pn=pn, page=page, img=it["_img"], sub=it["sub"]))
             e["fits"].append(f"{it['name']} {main['code']}".strip())
@@ -659,9 +663,14 @@ def main():
                     b0 = opts[0]["before"]
                     k = next((i for i, x in enumerate(b0) if re.match(r"^(with|Box Rim)\b", x, re.I)), len(b0))
                     desc_rows = [x for x in b0[:k] if not (trap_varies and "Trap" in x)]
+                jet = []
                 for oi, o in enumerate(opts):
                     label = o["label"]
                     before = [x for x in o["before"] if x not in desc_rows and not (SPEC.match(x) and not (trap_varies and "Trap" in x))]
+                    if len(before) > 1 and before[0] == "with In-Built Jet":
+                        jet = [before[0]]       # a heading line: it also covers the prices printed below it
+                    elif not any("In-Built Jet" in x for x in before):
+                        before = jet + before
                     if oi == 0 and not o["before"] and label:
                         variant = label           # e.g. "Washdown Wall Hung with ₹ 1,234" (the bowl alone)
                     else:
@@ -672,13 +681,13 @@ def main():
                     details = "; ".join(desc_rows) or "; ".join(clean(r) for r in it["rows"] if SPEC.match(r) and not PRICE_IN.search(r))
                     if not re.search(r"\bSize\b", details, re.I):   # the size line can sit below a "with ..." line
                         details = "; ".join([details] + [clean(r) for r in it["rows"] if re.match(r"^Size\b", r, re.I)]).strip("; ")
-                    add("KLASSIC", pn, page, "Sanitaryware", it["name"] or it["sub"], it["sub"], o["code"],
-                        nm, o["price"], it["_img"],
-                        alt_codes=[c for c in it["codes"] if c != o["code"]] if o["code"] == it["codes"][0] else [],
-                        variant=clean(variant).replace("`", "₹"),
-                        details=details,
-                        flag="Price looks mis-printed in PDF - verify" if o.get("flag") else "",
-                        colour="White" if "White" in it["head"] or "White" in " ".join(it["rows"]) else "")
+                    for cd in (it["codes"] if o["code"] == it["codes"][0] else [o["code"]]):   # "KS109 / KGP10020W": one product each
+                        add("KLASSIC", pn, page, "Sanitaryware", it["name"] or it["sub"], it["sub"], cd,
+                            nm, o["price"], it["_img"],
+                            variant=clean(variant).replace("`", "₹"),
+                            details=details,
+                            flag="Price looks mis-printed in PDF - verify" if o.get("flag") else "",
+                            colour="White" if "White" in it["head"] or "White" in " ".join(it["rows"]) else "")
             report.append(f"KLASSIC p{pn} [blocks] products={len(items)} price-tokens={n} " + ("; ".join(probs) if probs else "OK"))
             continue
         if re.search(r"\bCODE\b", text) and re.search(r"\bPRICE\b", text):
@@ -700,8 +709,6 @@ def main():
     for p in products:
         listed.setdefault(p["code"], set()).add(p["mrp"])
     for (code, price), e in part_reg.items():
-        if code.startswith("KS") and price in listed.get("KSP" + code[2:], ()):
-            continue      # "Fitting KS906" in the Kimura block is the accessory listed as KSP906
         if code in listed:
             if price not in listed[code]:
                 report.append(f"PART {code}: price {price} in set table, but listed separately at {sorted(listed[code])}")

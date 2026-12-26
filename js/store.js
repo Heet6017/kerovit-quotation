@@ -118,7 +118,8 @@ async function loadBuiltIn() {
 // rev 5: size lines kept for one-piece WCs listed "with In-Built Jet" (KSP712RLW-JET, KSP709RLW-JET).
 // rev 6: one product per photo on two-column Aurum pages (basins in colours, MBRG faucets, hand showers).
 // rev 7: Aurum concealed bodies (…1035 / …1034 / …1022) listed code by code with their MRP; one photo per body.
-export const DB_REV = 7;
+// rev 8: every printed code is its own product (KS102 / KGP10017W split); 911… / 111… concealed body codes corrected.
+export const DB_REV = 8;
 export let dbUpgraded = false;
 
 export async function loadProducts() {
