@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kerovit Quote">
-<link rel="stylesheet" href="css/app.css?v=202612261757">
+<link rel="stylesheet" href="css/app.css?v=202701020159">
 <script>
   // theme before the first paint (no white flash in dark mode): saved choice, else the device setting
   (function () {
@@ -106,6 +106,11 @@
             <span class="lever-slot"><span class="lever-arm"></span><span class="lever-knob"></span></span>
             <span class="lever-txt"><b>GST columns</b><small data-on="Shown" data-off="Hidden"></small></span>
           </button>
+          <button type="button" class="lever" id="lvUsp" role="switch" aria-checked="false"
+                  title="Show or hide the Core Technical &amp; Performance USPs under every product, here and in the PDF">
+            <span class="lever-slot"><span class="lever-arm"></span><span class="lever-knob"></span></span>
+            <span class="lever-txt"><b>Technical USPs</b><small data-on="Shown" data-off="Hidden"></small></span>
+          </button>
         </div>
         <div class="search-wrap">
           <input id="search" autocomplete="off" spellcheck="false"
@@ -191,9 +196,15 @@
     <div class="card">
       <div class="card-head"><h2>Browse &amp; edit products</h2><div class="spacer"></div>
         <input id="plFilter" class="small-input" placeholder="Search code or name…"></div>
-      <p class="hint">Click an MRP to correct it by hand. Changes are saved on this computer.</p>
+      <p class="hint">Press <b>Details</b> to read about a product. Tick products to choose what goes into the product list PDF.
+        Click an MRP to correct it by hand; changes are saved on this computer.</p>
+      <div class="pl-tools">
+        <button class="btn primary" id="plDownload">⬇ Download product list</button>
+        <span class="muted" id="plSelInfo"></span>
+        <button class="btn ghost" id="plClear" hidden>Clear selection</button>
+      </div>
       <table class="list" id="plTable"><thead><tr>
-        <th>Photo</th><th>Code</th><th>Product</th><th>Collection</th><th class="r">MRP</th>
+        <th><input type="checkbox" id="plAll" aria-label="Select every product in this list" title="Select every product in this list"></th><th>Photo</th><th>Code</th><th>Product</th><th>Collection</th><th class="r">MRP</th>
       </tr></thead><tbody></tbody></table>
       <div class="muted center" id="plMore"></div>
     </div>
@@ -285,6 +296,23 @@
   </div>
 </div>
 
+<!-- price list: product details, and what to put into the product list PDF -->
+<dialog class="pop" id="popUsp" aria-labelledby="popUspCode"></dialog>
+<dialog class="pop" id="popList" aria-labelledby="popListTitle">
+  <form method="dialog">
+    <h2 id="popListTitle">Download product list</h2>
+    <p class="hint">PDF with code, photo, description, Core Technical &amp; Performance USPs, MRP and your discounted rate.</p>
+    <label class="check"><input type="radio" name="plScope" value="all"> <span id="plScopeAll"></span></label>
+    <label class="check"><input type="radio" name="plScope" value="only"> <span id="plScopeOnly"></span></label>
+    <label class="check"><input type="radio" name="plScope" value="except"> <span id="plScopeExcept"></span></label>
+    <label class="pop-disc">Discount % (0 = show MRP only)<input id="plDisc" type="number" min="0" max="100" step="0.5" value="0"></label>
+    <div class="actions">
+      <button class="btn primary" value="go">⬇ Download PDF</button>
+      <button class="btn" value="">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="vendor/jszip.min.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/pdf.min.js"></script>
@@ -293,18 +321,20 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=202612261757",
-    "./js/store.js": "./js/store.js?v=202612261757",
-    "./js/common.js": "./js/common.js?v=202612261757",
-    "./js/search.js": "./js/search.js?v=202612261757",
-    "./js/xlsx-export.js": "./js/xlsx-export.js?v=202612261757",
-    "./js/pdf-export.js": "./js/pdf-export.js?v=202612261757",
-    "./js/pricelist.js": "./js/pricelist.js?v=202612261757"
+    "./js/app.js": "./js/app.js?v=202701020159",
+    "./js/store.js": "./js/store.js?v=202701020159",
+    "./js/common.js": "./js/common.js?v=202701020159",
+    "./js/search.js": "./js/search.js?v=202701020159",
+    "./js/xlsx-export.js": "./js/xlsx-export.js?v=202701020159",
+    "./js/pdf-export.js": "./js/pdf-export.js?v=202701020159",
+    "./js/pricelist.js": "./js/pricelist.js?v=202701020159",
+    "./js/usps.js": "./js/usps.js?v=202701020159",
+    "./js/catalog-export.js": "./js/catalog-export.js?v=202701020159"
   }
 }
 </script>
 <script type="module">import "./js/app.js";</script>
-<script type="module" src="js/ui.js?v=202612261757"></script>
-<script type="module" src="js/bg.js?v=202612261757"></script>
+<script type="module" src="js/ui.js?v=202701020159"></script>
+<script type="module" src="js/bg.js?v=202701020159"></script>
 </body>
 </html>

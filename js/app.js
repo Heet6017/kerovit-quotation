@@ -4,6 +4,8 @@ import { esc, rupee, inr, calcLine, calcQuote, lineGst, seriesLabel, productLabe
 import { buildXlsx } from "./xlsx-export.js";
 import { buildPdf } from "./pdf-export.js";
 import { parsePriceList, diffPriceList, applyPriceList } from "./pricelist.js";
+import { buildCatalog } from "./catalog-export.js";
+import { uspFor } from "./usps.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -47,6 +49,13 @@ function itemFromProduct(p) {
     mrp: p.mrp, qty: 1, disc: Number(q.discount) || 0, custom: false,
     image: p.image || "", collection: p.collection,
   };
+}
+
+/** USPs of a quotation line; a product no longer in the price list is described from the line itself */
+function uspOf(it) {
+  const list = store.getProducts() || [];
+  return uspFor(list.find((p) => p.id === it.pid) || list.find((p) => p.code === it.code)
+    || { code: it.code, name: it.label, details: it.size, collection: it.collection });
 }
 
 function persist() {
@@ -232,6 +241,7 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".search-wrap"
 
 // ================================================================ items table
 
+const uspHtml = (u) => `<p><b>${esc(u.head)}.</b> ${esc(u.text)}</p>`;
 let flashIndex = -1;          // line to highlight once (just added / quantity raised)
 function renderItems() {
   const tb = $("#items tbody");
@@ -258,7 +268,7 @@ function renderItems() {
       <td class="c-act"><div class="act-wrap">
         <div class="mv"><button class="icon-btn" data-act="up" title="Move up">▲</button><button class="icon-btn" data-act="down" title="Move down">▼</button></div>
         <button class="icon-btn" data-act="del" title="Remove">✕</button></div></td>
-    </tr>`;
+    </tr>${q.showUsp ? `<tr class="usp-row"><td colspan="13"><div class="usp-box"><span>Core Technical &amp; Performance USPs</span>${uspHtml(uspOf(it))}</div></td></tr>` : ""}`;
   }).join("");
   flashIndex = -1;
   syncLevers();
@@ -271,7 +281,8 @@ function renderItems() {
 // State lives on the quotation (q.hideDisc, q.hideGst) so a saved quotation reopens the same way;
 // the PDF reads the same two flags.
 
-const LEVERS = { lvDisc: { key: "hideDisc", on: false, cols: ".c-disc" }, lvGst: { key: "hideGst", on: false, cols: ".c-gst, .c-amt" } };
+const LEVERS = { lvDisc: { key: "hideDisc", on: false, cols: ".c-disc" }, lvGst: { key: "hideGst", on: false, cols: ".c-gst, .c-amt" },
+  lvUsp: { key: "showUsp", on: true, cols: ".usp-row" } };   // off until asked for, so older quotations look the same
 
 function syncLevers() {
   const tbl = $("#items");
@@ -307,6 +318,7 @@ function pullLever(id) {
   q[L.key] = show ? L.on : !L.on;
   toggleClick(show);
   persist(); syncLevers(); renderTotals();
+  if (id === "lvUsp") renderItems();
   // columns fade in; when the discount goes, the rate after discount lights up for a moment
   const [cells, cls] = show ? [L.cols, "col-in"] : [id === "lvDisc" ? ".c-rate" : "", "rate-flash"];
   if (!cells) return;
@@ -338,7 +350,7 @@ $("#items").addEventListener("input", (e) => {
   const it = q.items[Number(tr.dataset.i)];
   const k = e.target.dataset.k;
   if (k === "label") it.label = e.target.value;
-  if (k === "size") it.size = e.target.value;
+  else if (k === "size") it.size = e.target.value;
   else {
     it[k] = e.target.value === "" ? "" : Number(e.target.value);
     if (k === "disc") { it.custom = Number(it.disc) !== Number(q.discount); e.target.style.borderColor = it.custom ? "#b26a00" : ""; }
@@ -402,13 +414,13 @@ const dlUI = (() => {
   };
   el.addEventListener("click", () => { if (!el.classList.contains("working")) close(); });
   return {
-    open(ext) {
+    open(ext, t = "Preparing your quotation", s = [q.number, q.customer].filter(Boolean).join(" · ")) {
       clearTimeout(closeT);
       el.className = "dl working"; el.hidden = false;
       const pdf = ext === ".pdf";
       $("#dlBadge").textContent = pdf ? "PDF" : "XLSX";
       $("#dlBadge").className = "dl-badge" + (pdf ? "" : " xls");
-      this.step(0, 6, "Preparing your quotation", [q.number, q.customer].filter(Boolean).join(" · "));
+      this.step(0, 6, t, s);
     },
     step(n, pct, t, s) {
       steps.forEach((li, i) => { li.className = i < n ? "ok" : i === n ? "on" : ""; });
@@ -416,11 +428,11 @@ const dlUI = (() => {
       if (t !== undefined) title.textContent = t;
       if (s !== undefined) sub.textContent = s;
     },
-    done(name) {
+    done(name, t = "Quotation ready") {
       el.className = "dl done";
       steps.forEach((li) => { li.className = "ok"; });
       bar.style.width = "100%";
-      title.textContent = "Quotation ready";
+      title.textContent = t;
       sub.textContent = name;
       closeT = setTimeout(close, 1900);
     },
@@ -448,7 +460,7 @@ async function exportWith(btn, fn, ext) {
     await saveQuote(true);
     const n = q.items.length;
     dlUI.step(1, 14, "Adding product photos", n ? `Photo 1 of ${n}` : "");
-    const blob = await fn(q, { ...settings, terms: settings.terms }, (i, total) => {
+    const blob = await fn(q, { ...settings, terms: settings.terms, uspOf }, (i, total) => {
       btn.textContent = `Photos ${i + 1}/${total}…`;
       dlUI.step(1, 14 + Math.round(72 * (i + 1) / total), "Adding product photos", `Photo ${i + 1} of ${total}`);
     });
@@ -480,7 +492,7 @@ async function showPreview() {
   pages.innerHTML = '<p class="hint pv-msg">Preparing preview…</p>';
   try {
     fillSizes();
-    const blob = await buildPdf(q, { ...settings, terms: settings.terms }, (i, n) => {
+    const blob = await buildPdf(q, { ...settings, terms: settings.terms, uspOf }, (i, n) => {
       const m = pages.querySelector(".pv-msg");
       if (m && run === pvRun) m.textContent = `Adding product photos ${i + 1} of ${n}…`;
     });
@@ -546,7 +558,7 @@ $("#savedTable").addEventListener("click", async (e) => {
   }
   if (b.dataset.act === "open") q = x;
   if (b.dataset.act === "copy") {
-    q = { ...newQuote(), type: x.type, discount: x.discount, hideDisc: x.hideDisc, hideGst: x.hideGst, items: x.items.map((it) => ({ ...it })) };
+    q = { ...newQuote(), type: x.type, discount: x.discount, hideDisc: x.hideDisc, hideGst: x.hideGst, showUsp: x.showUsp, items: x.items.map((it) => ({ ...it })) };
   }
   loadIntoForm();
   persist();
@@ -567,13 +579,25 @@ function renderPLSummary() {
 }
 
 let plShown = 100;
+const plSel = new Set();      // ids ticked for the product list PDF; kept while searching
+const plList = () => { const f = $("#plFilter").value, all = store.getProducts(); return f.trim() ? search(f, all.length) : all; };
+
+function syncPLSel() {
+  const list = plList(), n = list.filter((p) => plSel.has(p.id)).length, all = $("#plAll");
+  all.checked = n > 0 && n === list.length;
+  all.indeterminate = n > 0 && n < list.length;
+  $("#plSelInfo").textContent = plSel.size ? `${plSel.size} selected` : "Nothing ticked";
+  $("#plClear").hidden = !plSel.size;
+}
+
 function renderPLTable() {
-  const f = $("#plFilter").value;
-  const list = f.trim() ? search(f, 400) : store.getProducts();
+  const list = plList();
   const shown = list.slice(0, plShown);
+  syncPLSel();
   $("#plTable tbody").innerHTML = shown.map((p) => `<tr data-id="${esc(p.id)}">
+      <td><input type="checkbox" class="pl-tick" aria-label="Select ${esc(p.code)}"${plSel.has(p.id) ? " checked" : ""}></td>
       <td><img class="thumb" loading="lazy" src="${esc(store.imageURLSync(p))}" alt="" onerror="this.style.visibility='hidden'"></td>
-      <td><b>${esc(p.code)}</b></td>
+      <td><b>${esc(p.code)}</b><div><button class="btn ghost pl-info" title="Core Technical &amp; Performance USPs">Details</button></div></td>
       <td>${esc(productLabel(p))}<div class="muted" style="font-size:12px">${esc(seriesLabel(p))}${noteHtml(p)}</div>
         ${p.flag ? `<div class="flag">⚠ ${esc(p.flag)}</div>` : ""}</td>
       <td>${esc(p.collection)}<div class="muted" style="font-size:12px">${esc(p.price_list || "")}</div></td>
@@ -583,7 +607,58 @@ function renderPLTable() {
 }
 $("#plFilter").addEventListener("input", () => { plShown = 100; renderPLTable(); });
 $("#plMore").addEventListener("click", (e) => { if (e.target.id === "plMoreBtn") { plShown += 200; renderPLTable(); } });
+$("#plTable").addEventListener("change", (e) => {
+  const on = e.target.checked;
+  if (e.target.id === "plAll") { plList().forEach((p) => (on ? plSel.add(p.id) : plSel.delete(p.id))); $$(".pl-tick").forEach((c) => { c.checked = on; }); }
+  else if (e.target.classList.contains("pl-tick")) { const id = e.target.closest("tr").dataset.id; on ? plSel.add(id) : plSel.delete(id); }
+  syncPLSel();
+});
+$("#plClear").addEventListener("click", () => { plSel.clear(); renderPLTable(); });
+
+// ---- pop-up with the product's USPs
+function showUsps(p) {
+  const size = sizeOf(p), pop = $("#popUsp");
+  pop.innerHTML = `<div class="pop-head"><img src="${esc(store.imageURLSync(p))}" alt="" onerror="this.remove()">
+      <div><h2 id="popUspCode">${esc(p.code)}</h2><div>${esc(productLabel(p))}</div>
+        <div class="muted">${esc(seriesLabel(p))}${size ? ` · ${esc(size)}` : ""}</div><b class="pop-mrp">MRP ${rupee(p.mrp, 0)}</b></div></div>
+    <h3>Core Technical &amp; Performance USPs</h3>${uspHtml(uspFor(p))}
+    <form method="dialog" class="actions"><button class="btn primary">Close</button></form>`;
+  pop.showModal();
+}
+$$("dialog.pop").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(""); }));   // tap outside closes
+
+// ---- product list PDF: all / only the ticked / all except the ticked
+$("#plDownload").addEventListener("click", () => {
+  const all = store.getProducts().length, n = store.getProducts().filter((p) => plSel.has(p.id)).length;
+  $("#plScopeAll").textContent = `All products (${all})`;
+  $("#plScopeOnly").textContent = `Only the selected (${n})`;
+  $("#plScopeExcept").textContent = `All except the selected (${all - n})`;
+  const pop = $("#popList");
+  for (const r of $$('input[name="plScope"]', pop)) { r.checked = r.value === (n ? "only" : "all"); r.disabled = !n && r.value !== "all"; }
+  pop.returnValue = "";
+  pop.showModal();
+});
+$("#popList").addEventListener("close", async (e) => {
+  if (e.target.returnValue !== "go") return;
+  const scope = $('input[name="plScope"]:checked', e.target).value;
+  const disc = Math.min(100, Math.max(0, Number($("#plDisc").value) || 0));
+  const list = store.getProducts().filter((p) => scope === "all" || plSel.has(p.id) === (scope === "only"));
+  if (!list.length) { toast("No products to put in the list.", true); return; }
+  const btn = $("#plDownload"), name = `Kerovit_Product_List_${list.length}_items_${fmtDate(todayISO())}.pdf`;
+  btn.disabled = true;
+  dlUI.open(".pdf", "Preparing the product list", `${list.length} products`);
+  try {
+    const blob = await buildCatalog(list, disc, (i, n) => dlUI.step(1, 8 + Math.round(84 * i / n), "Adding products", `${i + 1} of ${n}`));
+    download(blob, name);
+    dlUI.done(name, "Product list ready");
+  } catch (err) {
+    console.error(err);
+    dlUI.fail(err.message);
+  } finally { btn.disabled = false; }
+});
+
 $("#plTable").addEventListener("click", async (e) => {
+  if (e.target.classList.contains("pl-info")) { showUsps(store.getProducts().find((x) => x.id === e.target.closest("tr").dataset.id)); return; }
   if (!e.target.classList.contains("mrp-edit")) return;
   const id = e.target.closest("tr").dataset.id;
   const list = store.getProducts();
@@ -790,7 +865,7 @@ $("#btnExportEnc").addEventListener("click", async () => {
 });
 
 // for debugging / automated checks
-window.__kq = { get q() { return q; }, store, buildXlsx, buildPdf, search };
+window.__kq = { get q() { return q; }, store, buildXlsx, buildPdf, buildCatalog, uspOf, search };
 
 // header gets a soft shadow once the page is scrolled
 window.addEventListener("scroll", () => document.body.classList.toggle("scrolled", window.scrollY > 4), { passive: true });
