@@ -51,11 +51,12 @@ function itemFromProduct(p) {
   };
 }
 
-/** USPs of a quotation line; a product no longer in the price list is described from the line itself */
+/** USPs of a quotation line, or null when its product is no longer in the price list: no text is better than a wrong one.
+ *  One code can be several products (basin only / with pedestal), so the name must match too. */
 function uspOf(it) {
-  const list = store.getProducts() || [];
-  return uspFor(list.find((p) => p.id === it.pid) || list.find((p) => p.code === it.code)
-    || { code: it.code, name: it.label, details: it.size, collection: it.collection });
+  const list = store.getProducts() || [], same = list.filter((p) => p.code === it.code);
+  const p = list.find((x) => x.id === it.pid) || same.find((x) => productLabel(x) === it.label) || (same.length === 1 && same[0]);
+  return p ? uspFor(p) : null;
 }
 
 function persist() {
@@ -246,7 +247,7 @@ let flashIndex = -1;          // line to highlight once (just added / quantity r
 function renderItems() {
   const tb = $("#items tbody");
   tb.innerHTML = q.items.map((it, i) => {
-    const { rate, total } = calcLine(it);
+    const { rate, total } = calcLine(it), usp = q.showUsp ? uspOf(it) : null;
     return `<tr data-i="${i}"${i === flashIndex ? ' class="row-new"' : ""}>
       <td class="c-no">${i + 1}</td>
       <td class="c-series"><div class="series">${esc(it.series)}</div></td>
@@ -268,7 +269,7 @@ function renderItems() {
       <td class="c-act"><div class="act-wrap">
         <div class="mv"><button class="icon-btn" data-act="up" title="Move up">▲</button><button class="icon-btn" data-act="down" title="Move down">▼</button></div>
         <button class="icon-btn" data-act="del" title="Remove">✕</button></div></td>
-    </tr>${q.showUsp ? `<tr class="usp-row"><td colspan="13"><div class="usp-box"><span>Core Technical &amp; Performance USPs</span>${uspHtml(uspOf(it))}</div></td></tr>` : ""}`;
+    </tr>${usp ? `<tr class="usp-row"><td colspan="13"><div class="usp-box"><span>Core Technical &amp; Performance USPs</span>${uspHtml(usp)}</div></td></tr>` : ""}`;
   }).join("");
   flashIndex = -1;
   syncLevers();
@@ -625,7 +626,10 @@ function showUsps(p) {
     <form method="dialog" class="actions"><button class="btn primary">Close</button></form>`;
   pop.showModal();
 }
-$$("dialog.pop").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(""); }));   // tap outside closes
+$$("dialog.pop").forEach((d) => d.addEventListener("click", (e) => {   // tap outside closes
+  const r = d.getBoundingClientRect();
+  if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close("");
+}));
 
 // ---- product list PDF: all / only the ticked / all except the ticked
 $("#plDownload").addEventListener("click", () => {
@@ -635,6 +639,7 @@ $("#plDownload").addEventListener("click", () => {
   $("#plScopeExcept").textContent = `All except the selected (${all - n})`;
   const pop = $("#popList");
   for (const r of $$('input[name="plScope"]', pop)) { r.checked = r.value === (n ? "only" : "all"); r.disabled = !n && r.value !== "all"; }
+  if (!Number($("#plDisc").value)) $("#plDisc").value = Number(q.discount) || 0;   // start from the quotation's discount
   pop.returnValue = "";
   pop.showModal();
 });

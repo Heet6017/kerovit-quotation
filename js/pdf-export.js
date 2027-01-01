@@ -246,11 +246,11 @@ export async function buildPdf(q, settings, onProgress = () => {}) {
   const FU = F9 * 0.95, ULH = FU * 1.2, usps = [];
   if (q.showUsp && settings.uspOf) {
     for (const it of q.items) {
-      const u = settings.uspOf(it), ls = richWrap(`**${u.head}.** ${u.text}`, FU, RIGHT - nx[2] - 10);
-      usps.push({ ls, h: Math.max(2, ls.length) * ULH + 7 });
+      const u = settings.uspOf(it), ls = u && richWrap(`**${u.head}.** ${u.text}`, FU, RIGHT - nx[2] - 10);
+      usps.push(u && { ls, h: Math.max(2, ls.length) * ULH + 7 });
     }
   }
-  const space = BOTTOM - y - totH - tcH - 6 - usps.reduce((a, u) => a + u.h, 0);
+  const space = BOTTOM - y - totH - tcH - 6 - usps.reduce((a, u) => a + (u ? u.h : 0), 0);
   const nItems = q.items.length;
   const rowH = nItems && nItems * minH <= space ? Math.min(100, Math.max(minH, space / nItems)) : minH;
   for (let i = 0; i < q.items.length; i++) {
