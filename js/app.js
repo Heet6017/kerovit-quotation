@@ -1,6 +1,6 @@
 import * as store from "./store.js";
 import { buildIndex, search, highlight } from "./search.js";
-import { esc, rupee, inr, calcLine, calcQuote, lineGst, seriesLabel, productLabel, sizeOf, todayISO, fmtDate, fileBase, download, amountInWords } from "./common.js";
+import { esc, rupee, calcLine, calcQuote, lineGst, seriesLabel, productLabel, sizeOf, todayISO, fmtDate, fileBase, download, amountInWords } from "./common.js";
 import { buildXlsx } from "./xlsx-export.js";
 import { buildPdf } from "./pdf-export.js";
 import { parsePriceList, diffPriceList, applyPriceList } from "./pricelist.js";
@@ -602,7 +602,7 @@ function renderPLTable() {
       <td>${esc(productLabel(p))}<div class="muted" style="font-size:12px">${esc(seriesLabel(p))}${noteHtml(p)}</div>
         ${p.flag ? `<div class="flag">⚠ ${esc(p.flag)}</div>` : ""}</td>
       <td>${esc(p.collection)}<div class="muted" style="font-size:12px">${esc(p.price_list || "")}</div></td>
-      <td class="r"><span class="mrp-edit" title="Click to change">${rupee(p.mrp, 0)}</span></td></tr>`).join("");
+      <td class="r"><b>${rupee(p.mrp, 0)}</b></td></tr>`).join("");
   $("#plMore").innerHTML = list.length > shown.length
     ? `Showing ${shown.length} of ${list.length}. <button class="btn ghost" id="plMoreBtn">Show more</button>` : `${list.length} products`;
 }
@@ -662,22 +662,8 @@ $("#popList").addEventListener("close", async (e) => {
   } finally { btn.disabled = false; }
 });
 
-$("#plTable").addEventListener("click", async (e) => {
-  if (e.target.classList.contains("pl-info")) { showUsps(store.getProducts().find((x) => x.id === e.target.closest("tr").dataset.id)); return; }
-  if (!e.target.classList.contains("mrp-edit")) return;
-  const id = e.target.closest("tr").dataset.id;
-  const list = store.getProducts();
-  const p = list.find((x) => x.id === id);
-  const v = prompt(`New MRP for ${p.code} – ${productLabel(p)}\n(current ₹${inr(p.mrp, 0)})`, p.mrp);
-  if (v === null) return;
-  const n = Number(String(v).replace(/[,₹\s]/g, ""));
-  if (!(n > 0)) { toast("Please enter a valid price.", true); return; }
-  p.mrp = n;
-  p.flag = "";
-  await store.saveProducts(list, store.getMeta());
-  buildIndex(list);
-  renderPLTable();
-  toast(`${p.code} MRP set to ${rupee(n, 0)}`);
+$("#plTable").addEventListener("click", (e) => {
+  if (e.target.classList.contains("pl-info")) showUsps(store.getProducts().find((x) => x.id === e.target.closest("tr").dataset.id));
 });
 
 function renderPriceTab() {
