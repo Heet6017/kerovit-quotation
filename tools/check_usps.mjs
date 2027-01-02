@@ -23,6 +23,7 @@ for (const p of list) {
   if (/undefined|null|NaN|\(\)| {2}| ,| \.|\.\.|\b0-(Way|Outlet)|\[object/.test(t)) fail("odd text");
   if (t.length < 70 || t.length > 450) fail(`length ${t.length}`);
   if (!/\.$/.test(t)) fail("full stop");
+  if (/1101[67](-|$)/.test(p.code) && !/bath spout.*NEOPERL aerator/i.test(t)) fail("bath spout without its NEOPERL aerator");
   // materials: no brass, PVD or cartridge on plastic, steel or ceramic
   const ceramic = ["Sanitaryware", "Toilet", "Basin", "Vanity"].includes(p.category);
   const plastic = /\b(ABS|SS|POM|PVC|SUS|Stainless)\b/i.test(own) && !/brass/i.test(own);

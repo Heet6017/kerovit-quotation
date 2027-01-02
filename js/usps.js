@@ -41,6 +41,7 @@ const brass = (p) => (p.collection === "AURUM" ? finishOf(p, true)
   : "Made from 100% virgin brass with thick nickel and chrome plating for a long-lasting shine.");
 
 const NEOPERL = "The NEOPERL aerator mixes air into the water for a soft, splash-free flow that also saves water.";
+const SPOUT_AERATOR = "The world-class NEOPERL aerator mixes air into the water for a soft, even and splash-free flow.";   // every bath spout has one (codes ending 11016 / 11017)
 const CARTRIDGE = "The ceramic cartridge is tested for 5 lakh cycles, so the lever stays smooth and drip-free for years.";
 const ANTISCALD = "The thermostatic cartridge holds the set temperature steady even when water pressure changes, with a 38°C safety lock to prevent accidental scalding.";
 const fits = (c, what = "the concealed body") => (c.fits ? `Made to fit ${what} ${c.fits}.` : "");
@@ -51,8 +52,8 @@ const RULES = [
   // ---------- exact points from the proposal
   [(c) => c.base === "KB3WHTCB003", () => ["Precision Anti-Scald Thermostatic Control", "The high-sensitivity thermostatic cartridge keeps the water temperature steady against pressure changes. It has a 38°C safety override lock and shuts off the hot water automatically if the cold supply fails."]],
   [(c) => c.base === "KB3WHTCT003", (c) => ["3-Way Multi-Outlet Versatility", join("A single concealed unit controls three bath functions, such as an overhead rain shower, a hand shower and a bath spout or body jets.", fits(c))]],
-  [(c) => c.base === "KB2911016", (c) => ["Slim 162 mm Reach with Splash-Free Flow", join("The 5° angled outlet fills the tub or bucket neatly without splashing.", brass(c.p))]],
-  [(c) => c.base === "KB2311017", (c) => ["2-in-1 Spout with Pull-Knob Diverter", join("The built-in diverter sends water to the G1/2” hand-shower outlet below, so no separate diverter is needed. The 10° forward-angled aerator keeps the flow splash-free.", brass(c.p))]],
+  [(c) => c.base === "KB2911016", (c) => ["Slim 162 mm Reach with Splash-Free Flow", join("The 5° angled outlet of this bath spout fills the tub or bucket neatly.", SPOUT_AERATOR, brass(c.p))]],
+  [(c) => c.base === "KB2311017", (c) => ["2-in-1 Bath Spout with Pull-Knob Diverter", join("The built-in diverter sends water to the G1/2” hand-shower outlet below, so no separate diverter is needed. The world-class NEOPERL aerator, angled 10° forward, gives a soft and splash-free flow.", brass(c.p))]],
   [(c) => c.base === "KB2911023", (c) => ["Clutter-Free Single-Plate Design", join("The spout and lever share one wall plate, and the 207 mm reach with a 5° angled aerator brings water to the centre of the basin.", fits(c), brass(c.p))]],
   [(c) => c.base === "KB2311023", (c) => ["Splash-Free 10° Forward-Angled NEOPERL Aerator", join("A soft, aerated stream falls cleanly over the basin drain without wetting the counter.", fits(c), brass(c.p))]],
   [(c) => c.base === "KA600005", (c) => ["Dual-Function Rain + Waterfall Spa Shower", join("One sleek head gives two experiences: a 220 x 180 mm rain zone for full-body coverage and a 150 x 10 mm waterfall slot that relaxes the neck and shoulders.", finishOf(c.p))]],
@@ -142,8 +143,8 @@ const RULES = [
   [/long body bib/, (c) => ["Extended Reach for Buckets and Tubs", join("The longer body brings the water away from the wall, so filling buckets and washing is more comfortable.", brass(c.p))]],
   [/bib.*nozzle/, (c) => ["Ready for Washing Machine and Hose", join("The nozzle holds a washing machine or garden hose firmly, so it does not slip off.", brass(c.p))]],
   [/bib|bip/, (c) => ["Strong Everyday Tap with Smooth Operation", join("The quick, easy handle gives a full, steady flow for buckets, utility and washing areas.", brass(c.p))]],
-  [/spout with diverter|spout.*(tip[- ]?ton|diverter)/, (c) => ["2-in-1 Spout with Built-In Diverter", join("The built-in diverter sends water from the spout to the shower, so no separate diverter is needed.", brass(c.p))]],
-  [/spout/, (c) => ["Full, Splash-Free Bath Filling", join(`Gives a smooth, generous flow that fills the tub or bucket quickly${/flange/.test(c.n) ? ", and the flange covers the wall opening neatly" : ""}.`, brass(c.p))]],
+  [/spout with diverter|spout.*(tip[- ]?ton|diverter)/, (c) => ["2-in-1 Bath Spout with Built-In Diverter", join("The built-in diverter sends water from the spout to the shower, so no separate diverter is needed.", SPOUT_AERATOR, brass(c.p))]],
+  [/spout/, (c) => ["Full, Splash-Free Bath Filling", join(`This bath spout fills the tub or bucket quickly${/flange/.test(c.n) ? ", and the flange covers the wall opening neatly" : ""}.`, SPOUT_AERATOR, brass(c.p))]],
   [/(2|two)[ -]way angle/, (c) => ["Two Connections from One Water Point", join("Feeds two fittings, such as a health faucet and a cistern or geyser, from one wall point and lets you shut them off easily.", brass(c.p))]],
   [/(angle|angular) (valve|cock)/, (c) => (/\bss\b.{0,12}abs/.test(c.n)
     ? ["Rust-Resistant Stainless Steel Body", "Shuts off the water to a geyser, cistern or basin quickly when service is needed. The stainless steel body resists rust and the light ABS handle turns easily."]
