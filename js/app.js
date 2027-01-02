@@ -667,6 +667,7 @@ $("#plTable").addEventListener("click", (e) => {
 });
 
 function renderPriceTab() {
+  if (!store.getMeta()) return;   // tab opened before the list has loaded: loadData() draws it
   renderPLSummary();
   renderPLTable();
 }
@@ -800,7 +801,7 @@ async function loadData() {
   const list = await store.loadProducts();
   await store.warmImageCache(list);
   buildIndex(list);
-  renderPLSummary();
+  renderPriceTab();
   if (store.dbUpgraded) toast("Price list updated: Aurum January 2027 prices and all finishes added.");
 }
 
